@@ -73,16 +73,23 @@ function M.set(text)
         end
         return false
     end
-    local ok = pcall(mp.set_property, 'clipboard/text', text)
-    if ok then return true end
+    local pok, ok = pcall(mp.set_property, 'clipboard/text', text)
+    if pok and ok then return true end
     -- Windows 属性失败兜底（罕见）
-    return run({ 'powershell', '-NoProfile', '-Command', 'Set-Clipboard' }, text) ~= nil
+    local script = '$t=[Console]::In.ReadToEnd(); Set-Clipboard -Value $t'
+    return run({ 'powershell', '-NoProfile', '-NonInteractive', '-Command', script }, text) ~= nil
 end
 
 --- 读取剪贴板，失败返回 nil
 function M.get()
     local ok, value = pcall(mp.get_property, 'clipboard/text')
     if ok and value and value ~= '' then return value end
+    if is_windows() then
+        -- 旧版 mpv 没有 clipboard/text 属性时不回退到 Unix 工具；试一次 PowerShell。
+        local out = run({ 'powershell', '-NoProfile', '-NonInteractive', '-Command', 'Get-Clipboard -Raw' })
+        if out and out ~= '' then return out end
+        return nil
+    end
     for _, args in ipairs(get_candidates()) do
         local out = run(args)
         if out and out ~= '' then return out end

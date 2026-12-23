@@ -62,6 +62,11 @@ local M = {
     search_results = 'Search Results',
     from_start = 'From start',
     cleared = 'Cleared',
+    playing = 'Playing',
+    recovered = 'Recovered',
+    data_write_error = 'Failed to save playback history; see log',
+    data_read_only = 'Playback history data is read-only (see log)',
+    data_recovered = 'Playback history recovered from backup',
 }
 
 return M

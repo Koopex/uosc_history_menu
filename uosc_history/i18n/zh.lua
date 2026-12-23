@@ -62,6 +62,11 @@ local M = {
     search_results = '搜索结果',
     from_start = '从头播放',
     cleared = '已清空',
+    playing = '播放中',
+    recovered = '已恢复',
+    data_write_error = '播放记录保存失败，请查看日志',
+    data_read_only = '播放记录数据只读（请查看日志）',
+    data_recovered = '已从备份恢复播放记录',
 }
 
 return M

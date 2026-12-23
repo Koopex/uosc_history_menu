@@ -52,44 +52,7 @@ local defaults = {
 }
 
 local M = {}
-
--- 所有可用的操作按钮名称（未知名称在解析时被过滤）
-local known_actions = { mark = true, delete = true, rename = true, copy = true, cut = true, paste = true, move = true, new_group = true, playlist = true }
-
---- 解析逗号分隔的操作按钮列表：支持分组语法 [a,b,c]（组内操作折叠为“更多操作”按钮；空分组 [] 等效于 more）
---- 返回 token 数组：字符串 = 单按钮；table = 分组（空表表示自动补充未显示的操作）
-local function parse_actions(str)
-    local list = {}
-    if type(str) ~= 'string' then return list end
-    local pos, len = 1, #str
-    while pos <= len do
-        local c = str:sub(pos, pos)
-        if c == '[' then
-            local close = str:find(']', pos + 1, true)
-            if not close then break end
-            local content = str:sub(pos + 1, close - 1)
-            local group = {}
-            for name in content:gmatch('[^%[%],%s]+') do
-                if known_actions[name] then group[#group + 1] = name end
-            end
-            -- 空分组 []（或仅含空白）留下作为空表（自动补充）；全部为未知项的分组直接忽略
-            if content:match('%S') then
-                if #group > 0 then list[#list + 1] = group end
-            else
-                list[#list + 1] = group
-            end
-            pos = close + 1
-        elseif c == ',' or c:match('%s') then
-            pos = pos + 1
-        else
-            local name = str:match('[^,%s]+', pos)
-            if not name then break end
-            if known_actions[name] then list[#list + 1] = name end
-            pos = pos + #name
-        end
-    end
-    return list
-end
+local actions_mod = require('app.actions')
 
 --- 读取配置，应用 mpv script-opts 覆盖
 function M.read(script_name)
@@ -100,8 +63,8 @@ function M.read(script_name)
         config[k] = v
     end
     options.read_options(config, script_name)
-    config.history_actions = parse_actions(config.history_actions)
-    config.bookmark_actions = parse_actions(config.bookmark_actions)
+    config.history_actions = actions_mod.parse_config(config.history_actions)
+    config.bookmark_actions = actions_mod.parse_config(config.bookmark_actions)
     return config
 end
 

@@ -2,168 +2,77 @@
 
 # uosc_history_menu
 
-为 mpv 增加一个与 [uosc](https://github.com/tomasklaen/uosc) 深度集成的播放历史与收藏管理菜单。
+为 mpv 提供与 [uosc](https://github.com/tomasklaen/uosc) 深度集成的播放历史与收藏管理菜单，版本 **3.0.0-pre.1**（预发布）。兼容 mpv 0.42+ 的 Lua 5.1/5.2 脚本环境与 uosc 菜单协议。
 
-- 记录播放历史，支持三种筛选视图
-- 续播：一键恢复、启动自动恢复、同文件夹续播
-- 收藏夹支持任意层级分组，可通过剪贴板导入/导出
-- 可将历史记录和收藏条目加入播放列表，或收藏当前播放列表
+## 主要变化
 
----
+- **重构**：重构代码结构与数据存储，提升稳定性和兼容性；旧数据会自动迁移并保留备份。
+- **多实例支持和实时记录**：多个 mpv 实例可共用同一份历史/收藏数据并自动合并，已打开的菜单会实时同步；播放开始时即记录为「播放中」，结束后自动补全进度。
 
-## 播放记录
+## 用户可见行为
 
-每次播放都会记录路径、标题、进度、时长和时间。打开历史菜单（默认 `r`）即可浏览。
+- 历史菜单（脚本绑定 `history`）：全部记录、按 path 去重、按来源/文件夹分组、搜索。
+  - 正在播放的记录（`status=playing`）在全部、去重、分组和搜索结果中都会显示，并带有“播放中”标记（全部记录视图中显示为“播放中 · 播放时间”）；`end-file` 后用同一个条目 id 原地更新为最终进度，不新增重复记录。
+  - 条目点击恢复进度（超过 `restart_threshold` 百分比时从头播放）；按钮/快捷键可收藏、删除、复制、加入播放列表。
+- 收藏菜单（脚本绑定 `bookmarks`）：嵌套分组与叶子，支持新建分组、重命名、移动、复制/剪切/粘贴、删除、加入播放列表、按分组连播、快速收藏。
+- 收藏当前媒体（`add_bookmarks`）、收藏当前播放列表（`add_playlist`）、启用/禁用记录（`enable_history`）、清空（`clear_history` / `clear_bookmarks`）、切换快速收藏（`toggle_quick_mark`）。
+- 同文件夹续播提示（`resume_in_folder`）；自动下一集、历史恢复、收藏分组连播都通过同一播放会话入口。
+- 多实例：同一台机器上多个 mpv 实例可同时使用同一数据文件，历史/收藏/偏好自动合并；打开中的菜单在外部变更合入后刷新。
+- 剪贴板：收藏 copy/cut 写入带版本的 JSON 信封；同一实例的 cut + 匹配 `op_id` 粘贴为移动，其他（含另一实例的 cut、旧版文本、复制模式）为副本导入。
 
-### 筛选视图
+## 安装 / 部署
 
-打开菜单时，用 `←` / `→` 方向键切换视图。
-
-| 视图 | 说明 | 提示信息 | 删除范围 |
-| --- | --- | --- | --- |
-| **全部记录** | 每条记录都保留；同一视频可能在不同进度下出现多次 | 播放时间 | 仅删除当前选中的单条记录 |
-| **播放记录** | 每个视频只保留最新一条记录 | 已播 / 总时长 | 删除该视频的全部记录 |
-| **按来源分组** | 本地文件按文件夹、URL 按域名/IP 分组，以子菜单展示 | 已播 / 总时长 | 删除该文件夹 / 域名下的全部记录 |
-
-> **按来源分组**：默认按文件夹/域名嵌套子菜单展示；设置 `source_view_flat=yes` 后，本地文件改为扁平分组（每个文件夹只保留最新一条记录）；URL 始终按域名/IP 分组。
-
-### 搜索
-
-按 `Ctrl+f` 可搜索当前历史记录。设置 `search_sorting=yes` 后，搜索结果按最近播放时间排序，而不是 uosc 的默认顺序。
-
-### 条目图标
-
-条目前面带类型图标：`🔗` URL、`🎬` 本地文件、`📁` 文件夹。
-
----
-
-## 续播
-
-- **一键恢复** —— mpv 空闲时，按**播放/暂停键**即可恢复最近一次播放的文件。
-- **启动自动恢复** —— 设置 `startup_action=resume` 后启动自动恢复上次文件；`startup_action=menu` 则启动时打开历史菜单。
-- **同文件夹续播** —— 设置 `resume_in_folder=yes` 后，打开文件时若同文件夹内有其他视频的播放记录，弹窗提示是否跳转续播；若最新记录的进度超过 `restart_threshold`，则提示续播该文件夹内的**下一个文件**（从头播放）。
-- **重播阈值** —— 从历史记录打开条目时，若已播进度超过 `restart_threshold`（默认 `90`%），则从头播放。`0` 始终从头播放，`100` 始终恢复进度。
-
----
-
-## 收藏夹
-
-### 分组
-
-分组内可以继续创建子分组（不限层级），文件夹与条目可以自由混合。打开收藏菜单（默认 `d`）进行管理。
-
-### 添加收藏
-
-- 从历史记录收藏（在历史菜单选中条目后按 `Ctrl+d`）
-- 收藏当前正在播放的视频（不在菜单内时按默认 `Ctrl+d`）
-- 收藏当前播放列表（默认 `Ctrl+D`）
-- 粘贴路径、URL 或手写 JSON 结构（见下文）
-
-**快速收藏模式**（`Alt+d`）会把条目直接添加到*快速收藏*分组，无需选择收藏位置。
-
-### 条目操作
-
-| 操作 | 快捷键 | 说明 |
-| --- | --- | --- |
-| 删除 | `Del` | 删除选中的条目 |
-| 重命名 | `F2` | 重命名选中条目（自动填入原名称） |
-| 新建分组 | `Ctrl+n` | 在当前层级新建分组 |
-| 排序 | `Ctrl+Home/End/PgUp/PgDw/↑/↓` | 调整当前层级内条目的顺序 |
-| 移动 | `Ctrl+m` | 把条目移动到指定位置 |
-| 复制 / 剪切 | `Ctrl+c` / `Ctrl+x` | 把条目以 JSON 格式复制/剪切到剪贴板 |
-| 粘贴 / 导入 | `Ctrl+v` | 粘贴到当前选中条目下方 |
-| 添加到播放列表 | `Ctrl+p` | 把条目（或分组）追加到播放列表 |
-
-### 粘贴与导入
-
-1. 纯**路径或 URL** —— 会弹窗提示输入标题，然后作为收藏条目添加。
-2. 从**历史记录或收藏夹复制**的条目 —— 插入到当前选中条目下方；粘贴时会检查当前层级内是否重复。
-3. 手写的 **JSON 数组/表** —— 条目需要 `title` 和 `path` 字段；分组需要 `title` 和 `items`（数组）字段。按顺序逐个插入，无效条目会被跳过。
-
----
-
-## 播放列表
-
-- **添加到播放列表**（`Ctrl+p` / *添加到播放列表*按钮）把历史记录和收藏条目追加到播放列表，不打断当前播放。追加的条目会带上标题，即使是没有元数据的 URL 或文件，播放列表也能清晰可读。
-- **分组连播** —— 设置 `bookmark_play_group=siblings` 或 `subtree` 后，点击收藏条目会把所在分组加入播放列表连播：`siblings` 只加入同层级的条目，`subtree` 把整棵嵌套分组展平。点击的条目从保存的进度开始播放，其余条目按菜单顺序从头播放。
-- **收藏当前播放列表**（`Ctrl+D` / *收藏播放列表*按钮）把整个播放列表保存到一个分组中（非快速收藏模式下可选择保存位置）。
-
----
-
-## 配置
-
-编辑 `script-opts/uosc_history.conf`：
-
-| 配置项 | 默认值 | 说明 |
-| --- | --- | --- |
-| `language` | `zh` | 界面语言：`zh` 或 `en` |
-| `startup_action` | `none` | 启动动作：`resume` / `menu` / `none` |
-| `resume_in_folder` | `no` | 同文件夹内有其他记录时提示续播 |
-| `restart_threshold` | `90` | 已播进度超过该百分比时从头播放 |
-| `use_filename` | `no` | 使用文件名而非媒体标题 |
-| `source_view_flat` | `no` | "按来源分组"视图：`yes` = 扁平分组（每组只保留最新一条记录），`no` = 嵌套子菜单 |
-| `search_sorting` | `no` | 搜索结果按播放时间排序 |
-| `history_actions` | `mark,delete` | 历史记录条目操作按钮（逗号分隔、按显示顺序；留空不显示按钮，快捷键仍可用） |
-| `bookmark_actions` | `rename,delete,[]` | 收藏条目操作按钮（逗号分隔、按显示顺序；留空不显示按钮，快捷键仍可用） |
-| `bookmark_new_group_button` | `no` | 收藏夹每层顶部显示"新建分组"按钮 |
-| `bookmark_play_group` | `no` | 点击收藏条目时把所在分组加入播放列表连播：`no` / `siblings` / `subtree` |
-| `max_entries` | `0` | 播放记录最多保存条数（`0` = 不限制） |
-| `data_path` | `~~/uosc_history.json` | 播放记录数据文件 |
-| `bookmark_path` | *(空)* | 收藏夹独立文件；留空则与记录存于同一文件 |
-
-### 操作按钮
-
-- 历史记录：`mark`（收藏）、`delete`（删除）、`playlist`（添加到播放列表）、`copy`（复制）。
-- 收藏条目：`new_group`（新建分组）、`rename`（重命名）、`move`（移动）、`copy`（复制）、`cut`（剪切）、`paste`（粘贴）、`delete`（删除）、`playlist`（添加到播放列表）。
-- 分组语法 `[a,b,c]` 会把组内操作折叠为一个**更多操作**按钮；空分组 `[]` 自动补充未显示为按钮的操作。
-
----
-
-## 使用方法
-
-1. **安装 [uosc](https://github.com/tomasklaen/uosc)**。
-2. **安装本插件** —— 把 `uosc_history` 文件夹放入 `scripts` 目录，把 `uosc_history.conf` 放入 `script-opts` 目录。
-3. **添加 uosc 按钮** —— 在 `uosc.conf` 的 `controls=` 中添加按钮：
+1. 安装 [uosc](https://github.com/tomasklaen/uosc)。
+2. 把本仓库的 `uosc_history` 文件夹放入 mpv 的 `scripts` 目录，例如：
 
    ```
-   controls=menu,button:history,gap...,
+   portable_config/scripts/uosc_history/
    ```
 
-   可用按钮：
-   - `button:history` —— 播放记录
-   - `button:bookmarks` —— 收藏夹
-   - `button:add_bookmarks` —— 添加收藏
-   - `button:add_playlist` —— 收藏播放列表
-
-4. **绑定快捷键** —— 在 `input.conf` 中添加：
+3. 将 `script-opts-Chinese/uosc_history.conf` 或 `script-opts-English/uosc_history.conf` 复制到 `portable_config/script-opts/uosc_history.conf`，按需要修改。
+4. 在 `input.conf` 中按需绑定脚本，例如：
 
    ```
    r               script-binding uosc_history/history             #! 播放记录
-   Ctrl+r          script-binding uosc_history/enable_history      #! 开关播放记录
-   Ctrl+Alt+r      script-binding uosc_history/clear_history       #! 清空播放记录
-
    d               script-binding uosc_history/bookmarks           #! 收藏夹
-   Ctrl+d          script-binding uosc_history/add_bookmarks       #! 添加收藏
-   Ctrl+D          script-binding uosc_history/add_playlist        #! 收藏播放列表
-   Alt+d           script-binding uosc_history/toggle_quick_mark   #! 切换 快速收藏模式
-   Ctrl+Alt+d      script-binding uosc_history/clear_bookmarks     #! 清空收藏夹
+   Ctrl+d          script-binding uosc_history/add_bookmarks        #! 添加收藏
+   Ctrl+D          script-binding uosc_history/add_playlist         #! 收藏播放列表
+   Alt+d           script-binding uosc_history/toggle_quick_mark    #! 切换快速收藏模式
+   Ctrl+r          script-binding uosc_history/enable_history       #! 开关播放记录
+   Ctrl+Alt+r      script-binding uosc_history/clear_history        #! 清空播放记录
+   Ctrl+Alt+d      script-binding uosc_history/clear_bookmarks      #! 清空收藏夹
    ```
 
----
+可用 uosc 按钮名：`history`、`bookmarks`、`add_bookmarks`、`add_playlist`。
 
-## 数据存储
+## 配置
 
-历史和收藏都保存为纯 JSON 文件，方便备份或手动编辑：
+使用 mpv 的 `script-opts`，脚本名前缀为 `uosc_history-`，例如 `script-opts=uosc_history-data_path=~~/uosc_history.json`。
 
-- `data_path` —— 播放记录（默认 `~~/uosc_history.json`）。
-- `bookmark_path` —— 可选的独立收藏文件；留空时收藏与记录存于同一文件。
+主要键（默认值）：
 
----
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `language` | `zh` | `zh` / `en` |
+| `startup_action` | `none` | `resume` / `menu` / `none` |
+| `resume_in_folder` | `false` | 同文件夹续播提示 |
+| `restart_threshold` | `90` | 超过该已播百分比则从头播放 |
+| `use_filename` | `false` | 用文件名作标题 |
+| `source_view_flat` | `false` | 按来源分组扁平模式 |
+| `search_sorting` | `false` | 搜索结果按播放时间排序 |
+| `history_actions` / `bookmark_actions` | `mark,delete,[]` / `rename,delete,[]` | 菜单按钮与 `[...]` 更多分组语法 |
+| `bookmark_play_group` | `no` | `no` / `siblings` / `subtree` |
+| `bookmark_new_group_button` | `false` | 每层顶部显示新建分组 |
+| `max_entries` | `0` | 历史最大条数（0 不限）；裁剪也写墓碑 |
+| `data_path` | `~~/uosc_history.json` | 主数据文件 |
+| `bookmark_path` | `''` | 独立收藏文件；空 = 与主文件同文件 |
 
-## 参考项目
+运行时切换的 `log` / `filter` / `quick_mark` 保存在数据文件的 `preferences`（每字段独立 LWW），不再写回静态 config 表。
 
-- [uosc](https://github.com/tomasklaen/uosc)
-- [SimpleHistory](https://github.com/dyphire/Eisa01_mpv-scripts/blob/dev/scripts/simplehistory.lua)
-- [history-bookmark.lua](https://github.com/yuukidach/mpv-scripts/blob/master/README.zh-CN.md#history-bookmarklua)
-- [uosc_danmaku](https://github.com/Tony15246/uosc_danmaku)
-- [mpv_PlayKit](https://github.com/hooke007/mpv_PlayKit)
+## 数据与回滚
+
+数据文件为 schema v5；旧 v1–v4 可读，首次写入 v5 前自动保存 `<data_path>.v4.bak`（独立收藏文件为 `<bookmark_path>.v4.bak`）。运行中保留 `.bak`。损坏文件会被隔离为 `.corrupt-<时间戳>` 并优先尝试 `.bak` 回退；`version` 高于当前版本时文件保持只读、不覆盖。`<data_path>.rev` 是用于多实例变更检测的极小辅助文件，不是数据备份，丢失后会自动重新生成。
+
+回滚到旧版插件：关闭所有 mpv → 把 `.v4.bak` 复制回原数据路径（独立收藏同理）→ 换回旧插件目录 → 启动。不要删除 `.v4.bak`。
+
+已知限制：多实例同一节点并发编辑按 LWW 只保留一边；同层并发重复 path 不自动合并；0.5 秒防抖窗口内强杀可能丢最后修改；仅支持同机同数据文件；长期残留的 `playing` 不会自动完成。

@@ -2,168 +2,77 @@
 
 # uosc_history_menu
 
-A playback history and bookmark manager for mpv, deeply integrated with [uosc](https://github.com/tomasklaen/uosc).
+A playback history and bookmark manager for mpv, deeply integrated with [uosc](https://github.com/tomasklaen/uosc). Version **3.0.0-pre.1** (pre-release). Requires mpv 0.42+ and the uosc menu protocol.
 
-- Track playback history with three filter views
-- Resume playback: one-key resume, startup resume, and same-folder resume
-- Manage bookmarks in nested groups of any depth, with clipboard import/export
-- Add history and bookmark items to the playlist, or bookmark the current playlist
+## Highlights
 
----
+- **Refactor**: reworked the code structure and data storage for better stability and compatibility; existing data is migrated automatically with a backup.
+- **Multi-instance support and real-time tracking**: multiple mpv instances can share and automatically merge the same history/bookmarks, with open menus refreshed in real time. Playback is recorded as “Playing” when it starts and its progress is completed automatically when it ends.
 
-## Playback History
+## User-visible behavior
 
-Every play session is recorded with its path, title, position, duration and time. Open the history menu (default `r`) to browse it.
-
-### Filter Views
-
-Switch between views with `←` / `→` while the history menu is open.
-
-| View | Description | Hint | Delete scope |
-| --- | --- | --- | --- |
-| **All Records** | Every record; the same video can appear multiple times at different positions | Playback time | The selected record only |
-| **Recent Media** | The latest record per video | Played / total duration | All records of that video |
-| **By Source** | Local files grouped by folder, URLs by domain/IP, shown in submenus | Played / total duration | All records in that folder / domain |
-
-> **By Source**: groups into nested submenus by default. With `source_view_flat=yes`, local files use flat grouping (only the newest record per folder); URLs are always grouped by domain/IP.
-
-### Search
-
-Press `Ctrl+f` to search the current history. With `search_sorting=yes`, results are ordered by most recent playback time instead of uosc's default order.
-
-### Icons
-
-Entries are prefixed with a type icon: `🔗` URL, `🎬` local file, `📁` folder.
-
----
-
-## Resume Playback
-
-- **One-key resume** — When mpv is idle, press **Play/Pause** to resume the most recently played file.
-- **Resume on startup** — Set `startup_action=resume` to resume the last file automatically; `startup_action=menu` opens the history menu on launch.
-- **Same-folder resume** — With `resume_in_folder=yes`, opening a file prompts you to continue a different file from the same folder if one has playback history. If the newest record's progress exceeds `restart_threshold`, the prompt offers the **next file in the folder**, played from the start.
-- **Restart threshold** — When opening a history entry whose progress exceeds `restart_threshold` (default `90`%), playback starts from the beginning. `0` always restarts, `100` always resumes.
-
----
-
-## Bookmarks
-
-### Groups
-
-Groups can contain sub-groups at any depth, and folders and items can be freely mixed. Open the bookmarks menu (default `d`) to manage them.
-
-### Adding Bookmarks
-
-- From a history entry (`Ctrl+d` while a history item is selected)
-- The currently playing video (default `Ctrl+d` when not in a menu)
-- The current playlist (default `Ctrl+D`)
-- Pasting a path, a URL, or a hand-written JSON structure (see below)
-
-**Quick Bookmark mode** (`Alt+d`) adds entries directly to the *Quick Bookmark* group without asking for a location.
-
-### Item Operations
-
-| Operation | Shortcut | Description |
-| --- | --- | --- |
-| Delete | `Del` | Remove the selected item |
-| Rename | `F2` | Rename the selected item (current name is pre-filled) |
-| New Group | `Ctrl+n` | Create a group in the current level |
-| Reorder | `Ctrl+Home/End/PgUp/PgDw/↑/↓` | Reorder items in the current level |
-| Move | `Ctrl+m` | Move the item to a chosen location |
-| Copy / Cut | `Ctrl+c` / `Ctrl+x` | Copy or cut the item as JSON to the clipboard |
-| Paste / Import | `Ctrl+v` | Paste below the selected item |
-| Add to Playlist | `Ctrl+p` | Append the item (or group) to the playlist |
-
-### Paste & Import
-
-1. A plain **path or URL** — you are prompted for a title, then it is added as a bookmark.
-2. An item **copied from history or bookmarks** — inserted below the selected item. Pasted entries are checked for duplicates within the current level.
-3. A hand-written **JSON array/table** — an item needs `title` and `path`; a group needs `title` and `items` (an array). Each valid entry is inserted in order; invalid ones are skipped.
-
----
-
-## Playlist Integration
-
-- **Add to playlist** (`Ctrl+p` / *Add to Playlist* button) appends history and bookmark entries to the playlist without interrupting playback. Appended entries keep their titles, so the playlist stays readable even for URLs and files without metadata.
-- **Group playback** — With `bookmark_play_group=siblings` or `subtree`, clicking a bookmark item loads its containing group as a playlist: `siblings` includes only the same-level items, `subtree` flattens the whole nested group. The clicked item starts with its saved position, the others play from the beginning in menu order.
-- **Bookmark the current playlist** (`Ctrl+D` / *Bookmark Playlist* button) saves the whole playlist into a group (or a location you choose when not in Quick Bookmark mode).
-
----
-
-## Configuration
-
-Edit `script-opts/uosc_history.conf`:
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `language` | `zh` | UI language: `zh` or `en` |
-| `startup_action` | `none` | Action on startup: `resume` / `menu` / `none` |
-| `resume_in_folder` | `no` | Prompt to continue a different file from the same folder |
-| `restart_threshold` | `90` | Start from the beginning when progress exceeds this percentage |
-| `use_filename` | `no` | Use the filename instead of the media title |
-| `source_view_flat` | `no` | "By Source" view: `yes` = flat grouping (newest record per folder), `no` = nested submenus |
-| `search_sorting` | `no` | Sort search results by playback time |
-| `history_actions` | `mark,delete` | Action buttons for history entries (comma-separated, in display order; empty = no buttons, shortcuts still work) |
-| `bookmark_actions` | `rename,delete,[]` | Action buttons for bookmark entries (comma-separated, in display order; empty = no buttons, shortcuts still work) |
-| `bookmark_new_group_button` | `no` | Show a "New Group" button at the top of every bookmarks level |
-| `bookmark_play_group` | `no` | Load the containing group as a playlist when clicking a bookmark: `no` / `siblings` / `subtree` |
-| `max_entries` | `0` | Maximum history entries kept (`0` = unlimited) |
-| `data_path` | `~~/uosc_history.json` | History data file |
-| `bookmark_path` | *(empty)* | Separate bookmark file; empty = same file as `data_path` |
-
-### Action Buttons
-
-- History entries: `mark` (bookmark), `delete`, `playlist` (add to playlist), `copy`.
-- Bookmark entries: `new_group`, `rename`, `move`, `copy`, `cut`, `paste`, `delete`, `playlist`.
-- Group syntax `[a,b,c]` collapses the listed actions into a single **More actions** button; an empty group `[]` auto-fills the actions that are not shown as buttons.
-
----
+- History menu (script binding `history`): all records, deduplicated by path, grouped by source/folder, and searchable.
+  - Playing records (`status=playing`) remain visible in all, deduplicated, grouped and search results, with a “Playing” marker (all view shows “Playing · playback time”). `end-file` finalizes the same record id in place, so no duplicate entry is created.
+  - Clicking an entry resumes its position (or restarts when progress exceeds `restart_threshold`%); entries can be bookmarked, deleted, copied or added to the playlist via buttons/shortcuts.
+- Bookmarks menu (script binding `bookmarks`): nested groups and leaves with create group, rename, move, copy/cut/paste, delete, add to playlist, play-group and quick bookmark support.
+- Bookmark the current media (`add_bookmarks`), bookmark the current playlist (`add_playlist`), toggle recording (`enable_history`), clear data (`clear_history` / `clear_bookmarks`), and toggle quick bookmark mode (`toggle_quick_mark`).
+- Same-folder resume prompt (`resume_in_folder`); auto-next, history resume and bookmark-group playback all go through the same playback session entry point.
+- Multi-instance: several mpv instances on the same machine can share one data file. History, bookmarks and preferences merge automatically; open menus refresh after external changes are merged.
+- Clipboard: bookmark copy/cut writes a versioned JSON envelope. A cut from the same instance with a matching `op_id` pastes as a move; everything else (cut from another instance, legacy text, copy mode) is imported as a copy.
 
 ## Installation
 
-1. **Install [uosc](https://github.com/tomasklaen/uosc)**.
-2. **Install the script** — put the `uosc_history` folder into your `scripts` directory, and `uosc_history.conf` into your `script-opts` directory.
-3. **Add uosc buttons** — in `uosc.conf`, add buttons to `controls=`:
+1. Install [uosc](https://github.com/tomasklaen/uosc).
+2. Copy the `uosc_history` folder from this repository into mpv's `scripts` directory, for example:
 
    ```
-   controls=menu,button:history,gap...,
+   portable_config/scripts/uosc_history/
    ```
 
-   Available buttons:
-   - `button:history` — Playback History
-   - `button:bookmarks` — Bookmarks
-   - `button:add_bookmarks` — Add Bookmark
-   - `button:add_playlist` — Bookmark Playlist
-
-4. **Bind hotkeys** — add to your `input.conf`:
+3. Copy `script-opts-Chinese/uosc_history.conf` or `script-opts-English/uosc_history.conf` to `portable_config/script-opts/uosc_history.conf` and adjust as needed.
+4. Add bindings to `input.conf` as needed, for example:
 
    ```
-   r               script-binding uosc_history/history             #! Playback History
-   Ctrl+r          script-binding uosc_history/enable_history      #! Toggle History
-   Ctrl+Alt+r      script-binding uosc_history/clear_history       #! Clear History
-
+   r               script-binding uosc_history/history             #! Playback history
    d               script-binding uosc_history/bookmarks           #! Bookmarks
-   Ctrl+d          script-binding uosc_history/add_bookmarks       #! Add Bookmark
-   Ctrl+D          script-binding uosc_history/add_playlist        #! Bookmark Playlist
-   Alt+d           script-binding uosc_history/toggle_quick_mark   #! Toggle Quick Bookmark
-   Ctrl+Alt+d      script-binding uosc_history/clear_bookmarks     #! Clear Bookmarks
+   Ctrl+d          script-binding uosc_history/add_bookmarks        #! Bookmark current media
+   Ctrl+D          script-binding uosc_history/add_playlist         #! Bookmark current playlist
+   Alt+d           script-binding uosc_history/toggle_quick_mark    #! Toggle quick bookmark mode
+   Ctrl+r          script-binding uosc_history/enable_history       #! Toggle history recording
+   Ctrl+Alt+r      script-binding uosc_history/clear_history        #! Clear history
+   Ctrl+Alt+d      script-binding uosc_history/clear_bookmarks      #! Clear bookmarks
    ```
 
----
+Available uosc buttons: `history`, `bookmarks`, `add_bookmarks`, `add_playlist`.
 
-## Data Storage
+## Configuration
 
-History and bookmarks are stored as plain JSON files, so they are easy to back up or edit by hand:
+Use mpv's `script-opts` with the `uosc_history-` prefix, for example `script-opts=uosc_history-data_path=~~/uosc_history.json`.
 
-- `data_path` — playback history (default `~~/uosc_history.json`).
-- `bookmark_path` — optional separate bookmark file; when empty, bookmarks are stored in the same file as history.
+Main keys (defaults):
 
----
+| Key | Default | Description |
+|---|---|---|
+| `language` | `zh` | `zh` / `en` |
+| `startup_action` | `none` | `resume` / `menu` / `none` |
+| `resume_in_folder` | `false` | Same-folder resume prompt |
+| `restart_threshold` | `90` | Restart from the beginning once watched progress exceeds this percentage |
+| `use_filename` | `false` | Use filename as the title |
+| `source_view_flat` | `false` | Flat grouping in the by-source view |
+| `search_sorting` | `false` | Sort search results by playback time |
+| `history_actions` / `bookmark_actions` | `mark,delete,[]` / `rename,delete,[]` | Menu buttons and `[...]` more-group syntax |
+| `bookmark_play_group` | `no` | `no` / `siblings` / `subtree` |
+| `bookmark_new_group_button` | `false` | Show a new-group button at the top of each level |
+| `max_entries` | `0` | Maximum history entries (0 = unlimited); trimming also writes tombstones |
+| `data_path` | `~~/uosc_history.json` | Main data file |
+| `bookmark_path` | `''` | Separate bookmarks file; empty = same file as history |
 
-## Credits
+Runtime `log` / `filter` / `quick_mark` preferences live in the data file's `preferences` section (per-field LWW), not in the static config table.
 
-- [uosc](https://github.com/tomasklaen/uosc)
-- [SimpleHistory](https://github.com/dyphire/Eisa01_mpv-scripts/blob/dev/scripts/simplehistory.lua)
-- [history-bookmark.lua](https://github.com/yuukidach/mpv-scripts/blob/master/README.zh-CN.md#history-bookmarklua)
-- [uosc_danmaku](https://github.com/Tony15246/uosc_danmaku)
-- [mpv_PlayKit](https://github.com/hooke007/mpv_PlayKit)
+## Data and rollback
+
+The data file uses schema v5. Legacy v1–v4 files are readable; before the first v5 write, `<data_path>.v4.bak` is saved automatically (and `<bookmark_path>.v4.bak` for a separate bookmarks file). `.bak` is kept at runtime. Corrupt files are quarantined as `.corrupt-<timestamp>` and a `.bak` fallback is attempted; files with a newer `version` stay read-only and are never overwritten. `<data_path>.rev` is a tiny auxiliary file for multi-instance change detection, not a backup; it is regenerated automatically if missing.
+
+To roll back to an older plugin: close every mpv instance, copy `.v4.bak` back to the original data path (and the same for a separate bookmarks file), restore the old plugin directory, then start mpv. Do not delete `.v4.bak`.
+
+Known limits: concurrent edits to the same node from multiple instances are last-writer-wins; concurrent duplicate paths in the same level are not merged; a hard kill inside the 0.5 s debounce window can lose the last change; only instances on the same machine sharing one data file are supported; stale `playing` records are never completed automatically.
